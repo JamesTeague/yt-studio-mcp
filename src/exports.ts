@@ -6,6 +6,7 @@ import { registerYoutubeListPlaylistsTool } from "./tools/youtube-list-playlists
 import { registerYoutubeScheduleLivestreamTool } from "./tools/youtube-schedule-livestream.js";
 import { registerYoutubeSetThumbnailTool } from "./tools/youtube-set-thumbnail.js";
 import { registerYoutubeUploadCaptionsTool } from "./tools/youtube-upload-captions.js";
+import { registerYoutubeUpdateVideoTool } from "./tools/youtube-update-video.js";
 import { registerYoutubeUploadTool } from "./tools/youtube-upload.js";
 
 /**
@@ -19,5 +20,6 @@ export function registerAll(server: McpServer): void {
   registerYoutubeAddToPlaylistTool(server);
   registerYoutubeCreatePlaylistTool(server);
   registerYoutubeScheduleLivestreamTool(server);
+  registerYoutubeUpdateVideoTool(server);
   registerResources(server);
 }

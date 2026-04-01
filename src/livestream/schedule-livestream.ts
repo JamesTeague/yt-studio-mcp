@@ -95,7 +95,7 @@ export async function scheduleLivestream(
       requestBody: {
         id: broadcastId,
         monetizationDetails: {
-          adsMonetizationStatus: 'ON',
+          adsMonetizationStatus: 'on',
           cuepointSchedule: {
             enabled: true,
             creatorCuepointConfig: {
