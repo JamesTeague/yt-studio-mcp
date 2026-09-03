@@ -24,6 +24,20 @@ const inputSchema = {
     .string()
     .optional()
     .describe("YouTube category ID. Omit to keep current."),
+  privacy: z
+    .enum(["private", "unlisted", "public"])
+    .optional()
+    .describe("New video visibility. Omit to keep current."),
+  publish_at: z
+    .string()
+    .optional()
+    .describe(
+      "Scheduled publish time as an RFC 3339 datetime with timezone offset " +
+        '(e.g. 2026-09-10T17:00:00-05:00). Requires privacy: "private" in the ' +
+        "same call, and only works on a video that has never been published. " +
+        "A past-dated value publishes immediately. Setting privacy to public or " +
+        "unlisted cancels any pending schedule and reports it as a warning.",
+    ),
 };
 
 interface YoutubeUpdateVideoArgs {
@@ -32,6 +46,8 @@ interface YoutubeUpdateVideoArgs {
   description?: string;
   tags?: string[];
   category_id?: string;
+  privacy?: "private" | "unlisted" | "public";
+  publish_at?: string;
 }
 
 export function registerYoutubeUpdateVideoTool(server: McpServer): void {
@@ -40,9 +56,10 @@ export function registerYoutubeUpdateVideoTool(server: McpServer): void {
     {
       title: "Update Video Metadata",
       description:
-        "Update an existing YouTube video's metadata (title, description, tags). " +
+        "Update an existing YouTube video's metadata (title, description, tags), " +
+        "its visibility (private/unlisted/public), or schedule it to publish later. " +
         "Performs a partial update -- only provided fields are changed, others are preserved. " +
-        "Use this to add cross-links or correct metadata after upload.",
+        "Use this to add cross-links, correct metadata, or publish a staged video after upload.",
       inputSchema: inputSchema as any,
     },
     async (args: YoutubeUpdateVideoArgs) => {
@@ -53,18 +70,31 @@ export function registerYoutubeUpdateVideoTool(server: McpServer): void {
           description: args.description,
           tags: args.tags,
           categoryId: args.category_id,
+          privacyStatus: args.privacy,
+          publishAt: args.publish_at,
         });
+
+        const lines = [
+          result.updatedFields.length > 0
+            ? "Video updated successfully."
+            : "No update was sent.",
+          `Video ID: ${result.videoId}`,
+          `URL: ${result.url}`,
+          result.updatedFields.length > 0
+            ? `Fields updated: ${result.updatedFields.join(", ")}`
+            : "Fields updated: none",
+        ];
+        // Warnings are how side effects reach the caller -- a cancelled schedule,
+        // an immediate publish, a missing kids declaration. Always render them.
+        for (const warning of result.warnings) {
+          lines.push(`Warning: ${warning}`);
+        }
 
         return {
           content: [
             {
               type: "text" as const,
-              text: [
-                "Video updated successfully.",
-                `Video ID: ${result.videoId}`,
-                `URL: ${result.url}`,
-                `Fields updated: ${result.updatedFields.join(", ")}`,
-              ].join("\n"),
+              text: lines.join("\n"),
             },
           ],
         };

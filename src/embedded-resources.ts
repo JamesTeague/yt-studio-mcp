@@ -106,9 +106,26 @@ youtube_add_to_playlist(
 
 ### Step 6: Publish (Optional)
 
-When ready to make the video public, re-upload with updated privacy or use the YouTube Studio UI to change visibility.
+When ready to make the video public, use \`youtube_update_video\` -- no re-upload needed, so the video ID, thumbnail, captions, and playlist memberships are all preserved.
 
-Currently there is no dedicated privacy-update tool -- use YouTube Studio to change from \`private\` to \`public\` or \`unlisted\` when ready.
+\`\`\`
+youtube_update_video(
+  video_id: "<video_id from step 1>",
+  privacy: "public"
+)
+\`\`\`
+
+Flipping a scheduled video to \`public\` or \`unlisted\` cancels its pending schedule -- the API forbids a publish time on a non-private video -- and the tool reports the cancellation as a warning line.
+
+To schedule instead of publishing now, pass \`publish_at\` alongside \`privacy: "private"\`. Scheduling only works on a video that has never been published; a past-dated \`publish_at\` publishes immediately and comes back with a warning.
+
+\`\`\`
+youtube_update_video(
+  video_id: "<video_id from step 1>",
+  privacy: "private",
+  publish_at: "2026-09-10T17:00:00-05:00"
+)
+\`\`\`
 
 ## Tool Reference
 
@@ -120,6 +137,9 @@ Currently there is no dedicated privacy-update tool -- use YouTube Studio to cha
 | \`youtube_list_playlists\` | -- | -- | \`playlists\` (array of \`{playlistId, title, description, videoCount}\`) |
 | \`youtube_create_playlist\` | \`title\` | \`description\`, \`privacy\` | \`playlistId\`, \`url\`, \`title\` |
 | \`youtube_add_to_playlist\` | \`video_id\`, \`playlist_ids\` | -- | \`video_id\`, \`results\` (per-playlist status) |
+| \`youtube_update_video\` | \`video_id\` | \`title\`, \`description\`, \`tags\`, \`category_id\`, \`privacy\`, \`publish_at\` | \`Video ID:\`, \`URL:\`, \`Fields updated:\`, plus a \`Warning:\` line per advisory |
+
+Every tool returns human-readable text, not JSON. The Returns column names the information carried back, not destructurable keys -- read the response, do not parse it as a structured object.
 
 ## Interaction Pattern
 
