@@ -67,6 +67,7 @@ export async function scheduleLivestream(
 
   // 4. videos.update: Sports category (17) + paid promotion flag
   //    ALL snippet fields must be re-sent -- API clears any omitted field
+  const hasPaidProductPlacement = opts.paidPromotion ?? false;
   await youtube.videos.update({
     part: ['snippet', 'paidProductPlacementDetails'],
     requestBody: {
@@ -78,12 +79,12 @@ export async function scheduleLivestream(
         ...(opts.tags && { tags: opts.tags }),
       },
       paidProductPlacementDetails: {
-        hasPaidProductPlacement: opts.paidPromotion ?? false,
+        hasPaidProductPlacement,
       },
     },
   });
   const categorySet = true;
-  const paidPromotionSet = true;
+  const paidPromotionSet = hasPaidProductPlacement;
 
   // 5. liveBroadcasts.update: monetization with mid-roll cuepoints
   //    Wrapped in try/catch -- monetization may be partner-only

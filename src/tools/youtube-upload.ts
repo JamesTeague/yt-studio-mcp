@@ -3,9 +3,15 @@ import { z } from "zod";
 import { uploadVideo } from "../upload/index.js";
 
 const inputSchema = {
+  // Containment is a filesystem property and cannot be soundly expressed in a
+  // zod string schema -- the guard in media-guard.ts enforces it at call time.
+  // This description exists so a calling agent learns the constraint before it
+  // attempts the call rather than only from the refusal.
   file_path: z
     .string()
-    .describe("Absolute path to the video file to upload"),
+    .describe(
+      "Absolute path to the video file to upload. The path must resolve inside the directory named by the YT_ALLOWED_UPLOAD_DIR environment variable; anything outside it (including via .. or a symlink) is refused. If that variable is unset, ALL video file uploads are refused. File content is validated by magic bytes (MP4/MOV, MKV/WebM, AVI), not by the extension.",
+    ),
   title: z
     .string()
     .describe("Video title (max 100 characters)"),

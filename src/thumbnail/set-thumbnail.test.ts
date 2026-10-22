@@ -67,10 +67,16 @@ function createTestJpg(width = 1280, height = 720): Buffer {
 }
 
 describe('setThumbnail', () => {
+  const ORIGINAL_ROOT = process.env.YT_ALLOWED_UPLOAD_DIR;
   let tmpDir: string;
 
   beforeEach(async () => {
-    tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'thumb-test-'));
+    // macOS: /var is a symlink to /private/var, so the allowlist root must be
+    // realpath'd or a CORRECT guard refuses every happy-path file here.
+    tmpDir = await fsp.realpath(
+      await fsp.mkdtemp(path.join(os.tmpdir(), 'thumb-test-')),
+    );
+    process.env.YT_ALLOWED_UPLOAD_DIR = tmpDir;
 
     // Default set mock: successful thumbnail set
     (setMock as ReturnType<typeof vi.fn>).mockResolvedValue({
@@ -82,21 +88,72 @@ describe('setThumbnail', () => {
 
   afterEach(async () => {
     await fsp.rm(tmpDir, { recursive: true, force: true });
+    if (ORIGINAL_ROOT === undefined) delete process.env.YT_ALLOWED_UPLOAD_DIR;
+    else process.env.YT_ALLOWED_UPLOAD_DIR = ORIGINAL_ROOT;
     vi.clearAllMocks();
   });
 
-  it('throws when image file does not exist', async () => {
-    await expect(
-      setThumbnail({ videoId: 'test-123', imagePath: '/nonexistent/thumb.png' }),
-    ).rejects.toThrow('Image file not found: /nonexistent/thumb.png');
+  it('refuses a nonexistent path without leaking it and without uploading', async () => {
+    const candidate = path.join(tmpDir, 'nope', 'thumb.png');
+
+    let message = '';
+    try {
+      await setThumbnail({ videoId: 'test-123', imagePath: candidate });
+      throw new Error('expected setThumbnail to refuse');
+    } catch (error) {
+      message = (error as Error).message;
+    }
+
+    expect(message).toContain('did not resolve to a regular file');
+    expect(message).not.toContain(candidate);
+    expect(setMock).not.toHaveBeenCalled();
   });
 
-  it('throws when image is not PNG or JPG', async () => {
+  it('refuses without uploading when YT_ALLOWED_UPLOAD_DIR is unset', async () => {
+    const pngPath = path.join(tmpDir, 'valid.png');
+    fs.writeFileSync(pngPath, createTestPng(1280, 720));
+    delete process.env.YT_ALLOWED_UPLOAD_DIR;
+
+    await expect(
+      setThumbnail({ videoId: 'test-123', imagePath: pngPath }),
+    ).rejects.toThrow('YT_ALLOWED_UPLOAD_DIR');
+    expect(setMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses without uploading when the path is outside the root', async () => {
+    const outsideDir = await fsp.realpath(
+      await fsp.mkdtemp(path.join(os.tmpdir(), 'thumb-outside-')),
+    );
+    const outside = path.join(outsideDir, 'secret.png');
+    fs.writeFileSync(outside, createTestPng(1280, 720));
+
+    try {
+      await expect(
+        setThumbnail({ videoId: 'test-123', imagePath: outside }),
+      ).rejects.toThrow(/did not resolve to a regular file/);
+      expect(setMock).not.toHaveBeenCalled();
+    } finally {
+      await fsp.rm(outsideDir, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a text file named .png -- content decides, not the extension', async () => {
+    const fakePath = path.join(tmpDir, 'thumb.png');
+    fs.writeFileSync(fakePath, 'this is prose, not an image\n');
+
+    await expect(
+      setThumbnail({ videoId: 'test-123', imagePath: fakePath }),
+    ).rejects.toThrow('not by file extension');
+    expect(setMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses a GIF regardless of extension', async () => {
     const gifPath = path.join(tmpDir, 'thumb.gif');
-    fs.writeFileSync(gifPath, createTestPng()); // content doesn't matter, extension does
+    // GIF87a magic bytes -- a real image, but not one YouTube accepts.
+    fs.writeFileSync(gifPath, Buffer.from('GIF87a', 'ascii'));
     await expect(
       setThumbnail({ videoId: 'test-123', imagePath: gifPath }),
-    ).rejects.toThrow('Unsupported image format');
+    ).rejects.toThrow('not a recognized image format');
   });
 
   it('throws when image exceeds 2MB', async () => {
@@ -137,6 +194,7 @@ describe('setThumbnail', () => {
     const callArgs = (setMock as ReturnType<typeof vi.fn>).mock.calls[0][0];
     expect(callArgs.videoId).toBe('vid-abc');
     expect(callArgs.media.body).toBeDefined();
+    expect(typeof callArgs.media.body.pipe).toBe('function');
   });
 
   it('returns ThumbnailResult with videoId and thumbnailUrl', async () => {
@@ -149,7 +207,7 @@ describe('setThumbnail', () => {
     expect(result.thumbnailUrl).toBe('https://i.ytimg.com/vi/test-123/default.jpg');
   });
 
-  it('accepts .jpg extension', async () => {
+  it('accepts genuine JPEG bytes', async () => {
     const jpgPath = path.join(tmpDir, 'valid.jpg');
     fs.writeFileSync(jpgPath, createTestJpg(1920, 1080));
 
@@ -157,7 +215,7 @@ describe('setThumbnail', () => {
     expect(result.videoId).toBe('vid-jpg');
   });
 
-  it('accepts .jpeg extension (case-insensitive)', async () => {
+  it('accepts genuine JPEG bytes whatever the extension case', async () => {
     const jpegPath = path.join(tmpDir, 'valid.JPEG');
     fs.writeFileSync(jpegPath, createTestJpg(1280, 720));
 

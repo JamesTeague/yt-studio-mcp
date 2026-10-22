@@ -47,7 +47,7 @@ export interface ScheduleLivestreamResult {
   thumbnailSet: boolean;
   /** Whether broadcast was added to playlist */
   playlistAdded: boolean;
-  /** Whether paid promotion flag was set */
+  /** Value of hasPaidProductPlacement written via videos.update */
   paidPromotionSet: boolean;
   /** Whether monetization (mid-roll cuepoints) was enabled */
   monetizationEnabled: boolean;

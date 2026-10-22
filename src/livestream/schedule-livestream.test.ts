@@ -378,5 +378,17 @@ describe('scheduleLivestream', () => {
       expect(result.playlistAdded).toBe(false);
       expect(result.warnings).toEqual([]);
     });
+
+    it('reports paidPromotionSet=false when paidPromotion is omitted', async () => {
+      const result = await scheduleLivestream(defaultOpts);
+
+      expect(result.paidPromotionSet).toBe(false);
+    });
+
+    it('reports paidPromotionSet=false when paidPromotion is explicitly false', async () => {
+      const result = await scheduleLivestream({ ...defaultOpts, paidPromotion: false });
+
+      expect(result.paidPromotionSet).toBe(false);
+    });
   });
 });

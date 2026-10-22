@@ -6,10 +6,14 @@ const inputSchema = {
   video_id: z
     .string()
     .describe("YouTube video ID"),
+  // Containment is a filesystem property and cannot be soundly expressed in a
+  // zod string schema -- the guard in media-guard.ts enforces it at call time.
+  // This description exists so a calling agent learns the constraint before it
+  // attempts the call rather than only from the refusal.
   image_path: z
     .string()
     .describe(
-      "Absolute path to thumbnail image (PNG/JPG, 1280x720 min, 2MB max)",
+      "Absolute path to the thumbnail image (1280x720 minimum, 2MB maximum). The path must resolve inside the directory named by the YT_ALLOWED_UPLOAD_DIR environment variable; anything outside it (including via .. or a symlink) is refused. If that variable is unset, ALL thumbnail uploads are refused. File content is validated by magic bytes (PNG, JPEG), not by the extension.",
     ),
 };
 
